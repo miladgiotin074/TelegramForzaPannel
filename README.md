@@ -11,13 +11,13 @@
 اسکریپت `install-server.sh` خودش Docker، پیش‌نیازها، `.env`، بیلد، اجرای دائمی و systemd را راه می‌اندازد:
 
 ```bash
-# اگر ریپو را کلون کردی:
-git clone https://github.com/OWNER/REPO.git
-cd REPO
+# کلون و نصب خودکار (ریپو خصوصی است؛ روی سرور SSH/HTTPS با دسترسی لازم بزن)
+git clone https://github.com/miladgiotin074/TelegramForzaPannel.git
+cd TelegramForzaPannel
 sudo bash install-server.sh
 
-# یا مستقیم با آدرس ریپو:
-sudo REPO_URL=https://github.com/OWNER/REPO.git bash -c 'curl -fsSL https://raw.githubusercontent.com/OWNER/REPO/main/install-server.sh | bash'
+# اگر کد از قبل روی سرور است:
+sudo REPO_URL=https://github.com/miladgiotin074/TelegramForzaPannel.git bash install-server.sh
 ```
 
 بعد از نصب، پنل روی پورت `3000` و API روی `4000` در دسترس است و با ری‌استارت سرور دوباره بالا می‌آید.
