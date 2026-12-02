@@ -19,9 +19,8 @@ c_err()   { echo -e "\033[1;31m[ERR]\033[0m $*"; }
 
 need_root() {
   if [[ "${EUID}" -ne 0 ]]; then
-    c_err "این اسکریپت را با root یا sudo اجرا کن:"
-    echo "  curl -fsSL <raw-url>/install-server.sh | sudo bash"
-    echo "  یا: sudo bash install-server.sh"
+    c_err "Run this script as root or with sudo:"
+    echo "  sudo bash install-server.sh"
     exit 1
   fi
 }
@@ -38,35 +37,35 @@ detect_os() {
 }
 
 install_prereqs() {
-  c_info "نصب پیش‌نیازهای سیستم..."
+  c_info "Installing system prerequisites..."
   export DEBIAN_FRONTEND=noninteractive
 
   if command -v apt-get >/dev/null 2>&1; then
     apt-get update -y
     apt-get install -y ca-certificates curl gnupg git openssl ufw jq rsync
   elif command -v dnf >/dev/null 2>&1; then
-    dnf install -y curl git openssl firewalld jq
+    dnf install -y curl git openssl firewalld jq rsync
   else
-    c_err "فقط apt/dnf پشتیبانی می‌شود. Docker را دستی نصب کن."
+    c_err "Only apt/dnf are supported. Install Docker manually."
     exit 1
   fi
-  c_ok "پیش‌نیازهای پایه نصب شد"
+  c_ok "Base packages installed"
 }
 
 install_docker() {
   if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then
-    c_ok "Docker از قبل نصب است: $(docker --version)"
+    c_ok "Docker already installed: $(docker --version)"
     return
   fi
 
-  c_info "نصب Docker Engine + Compose plugin..."
+  c_info "Installing Docker Engine + Compose plugin..."
   curl -fsSL https://get.docker.com | sh
   systemctl enable --now docker
   if ! docker compose version >/dev/null 2>&1; then
-    c_err "docker compose در دسترس نیست"
+    c_err "docker compose is not available"
     exit 1
   fi
-  c_ok "Docker آماده است"
+  c_ok "Docker is ready"
 }
 
 rand_hex() {
@@ -83,7 +82,7 @@ prompt() {
     read -r -p "${label} [${def}]: " val || true
     val="${val:-$def}"
   elif [[ "${optional}" == "optional" ]]; then
-    read -r -p "${label} (Enter=خالی): " val || true
+    read -r -p "${label} (Enter=empty): " val || true
   else
     while [[ -z "${val}" ]]; do
       read -r -p "${label}: " val || true
@@ -93,18 +92,18 @@ prompt() {
 }
 
 prepare_app_dir() {
-  c_info "آماده‌سازی مسیر اپ: ${APP_DIR}"
+  c_info "Preparing app directory: ${APP_DIR}"
   mkdir -p "${APP_DIR}"
 
   if [[ -f "${APP_DIR}/docker-compose.yml" ]]; then
-    c_ok "کد از قبل در ${APP_DIR} هست — بروزرسانی..."
+    c_ok "Code already exists in ${APP_DIR} — updating..."
     if [[ -d "${APP_DIR}/.git" ]]; then
       git -C "${APP_DIR}" fetch --all --prune
       git -C "${APP_DIR}" checkout "${BRANCH}"
       git -C "${APP_DIR}" pull --ff-only origin "${BRANCH}" || true
     fi
   elif [[ -f "./docker-compose.yml" && "$(pwd)" != "${APP_DIR}" ]]; then
-    c_info "کپی کد فعلی به ${APP_DIR}"
+    c_info "Copying current code to ${APP_DIR}"
     rsync -a --exclude '.git' --exclude 'node_modules' --exclude '.next' --exclude 'apps/api/dev.db' ./ "${APP_DIR}/" 2>/dev/null \
       || cp -a ./. "${APP_DIR}/"
   elif [[ -n "${REPO_URL}" ]]; then
@@ -115,34 +114,33 @@ prepare_app_dir() {
       git clone --branch "${BRANCH}" "${REPO_URL}" "${APP_DIR}"
     fi
   else
-    c_err "کد پروژه پیدا نشد. یا داخل ریپو اجرا کن یا REPO_URL را بده."
+    c_err "Project code not found. Run inside the repo or set REPO_URL."
     exit 1
   fi
   cd "${APP_DIR}"
-  c_ok "کد در $(pwd)"
+  c_ok "Code path: $(pwd)"
 }
 
 write_env() {
   if [[ -f .env ]]; then
-    c_warn ".env موجود است — بکاپ گرفته می‌شود"
+    c_warn ".env already exists — creating a backup"
     cp .env ".env.bak.$(date +%s)"
   fi
 
-  local server_ip public_url
+  local server_ip
   server_ip="$(curl -4 -fsS ifconfig.me 2>/dev/null || hostname -I | awk '{print $1}')"
-  public_url="http://${server_ip}"
 
   echo
-  c_info "تنظیمات اولیه را وارد کن (Enter = پیش‌فرض)"
-  prompt PUBLIC_HOST "آدرس/دامنه عمومی سرور (بدون http)" "${server_ip}"
-  prompt WEB_PORT "پورت پنل وب" "3000"
-  prompt API_PORT "پورت API" "4000"
-  prompt ADMIN_EMAIL "ایمیل ادمین" "admin@forza.local"
-  prompt ADMIN_PASSWORD "رمز ادمین" "ChangeMe123!"
-  prompt TG_API_ID "Telegram API ID (از my.telegram.org)" ""
+  c_info "Enter initial settings (Enter = default)"
+  prompt PUBLIC_HOST "Public server IP/domain (no http)" "${server_ip}"
+  prompt WEB_PORT "Web panel port" "3000"
+  prompt API_PORT "API port" "4000"
+  prompt ADMIN_EMAIL "Admin email" "admin@forza.local"
+  prompt ADMIN_PASSWORD "Admin password" "ChangeMe123!"
+  prompt TG_API_ID "Telegram API ID (from my.telegram.org)" ""
   prompt TG_API_HASH "Telegram API HASH" ""
-  prompt CF_WORKER_HOSTS "Cloudflare Worker hostname(ها) با کاما" "forza-tg-tunnel.example.workers.dev"
-  prompt CF_WORKER_TOKEN "CF Worker token (اختیاری، خالی بگذار اگر نداری)" "" optional
+  prompt CF_WORKER_HOSTS "Cloudflare Worker hostname(s), comma-separated" "forza-tg-tunnel.example.workers.dev"
+  prompt CF_WORKER_TOKEN "CF Worker token (optional)" "" optional
 
   PUBLIC_BASE="http://${PUBLIC_HOST}"
   if [[ "${WEB_PORT}" != "80" ]]; then
@@ -194,13 +192,8 @@ API_PORT=${API_PORT}
 WEB_PORT=${WEB_PORT}
 EOF
 
-  # sync compose postgres password
-  if grep -q "POSTGRES_PASSWORD: forza" docker-compose.yml 2>/dev/null; then
-    c_info "همگام‌سازی رمز Postgres در docker-compose از .env"
-  fi
-
   chmod 600 .env
-  c_ok ".env ساخته شد"
+  c_ok ".env created"
 }
 
 patch_compose_for_secrets() {
@@ -245,42 +238,42 @@ services:
     ports:
       - "127.0.0.1:1080:1080"
 EOF
-  c_ok "docker-compose.override.yml نوشته شد"
+  c_ok "docker-compose.override.yml written"
 }
 
 open_firewall() {
   if command -v ufw >/dev/null 2>&1; then
-    c_info "باز کردن پورت‌ها در UFW..."
+    c_info "Opening ports in UFW..."
     ufw allow OpenSSH >/dev/null 2>&1 || true
     ufw allow "${WEB_PORT}/tcp" >/dev/null 2>&1 || true
     ufw allow "${API_PORT}/tcp" >/dev/null 2>&1 || true
     ufw --force enable >/dev/null 2>&1 || true
-    c_ok "فایروال تنظیم شد"
+    c_ok "Firewall configured"
   fi
 }
 
 start_stack() {
-  c_info "بیلد و اجرای دائمی استک (restart: unless-stopped)..."
+  c_info "Building and starting stack permanently (restart: unless-stopped)..."
   ${COMPOSE} pull || true
   ${COMPOSE} up -d --build
-  c_ok "کانتینرها بالا آمدند"
+  c_ok "Containers are up"
 }
 
 wait_healthy() {
-  c_info "منتظر آماده‌شدن API..."
+  c_info "Waiting for API health..."
   local i
   for i in $(seq 1 60); do
     if curl -fsS "http://127.0.0.1:${API_PORT}/api/health" >/dev/null 2>&1; then
-      c_ok "API سالم است"
+      c_ok "API is healthy"
       return 0
     fi
     sleep 3
   done
-  c_warn "API هنوز ready نشده — لاگ را چک کن: docker compose logs -f api"
+  c_warn "API is not ready yet — check logs: docker compose logs -f api"
 }
 
 install_systemd_helper() {
-  # Extra safety: ensure compose stack comes back after reboot even if docker plugin hiccups
+  # Extra safety: ensure compose stack comes back after reboot
   cat > /etc/systemd/system/${APP_NAME}.service <<EOF
 [Unit]
 Description=Forza Telegram Panel (Docker Compose)
@@ -301,29 +294,29 @@ WantedBy=multi-user.target
 EOF
   systemctl daemon-reload
   systemctl enable "${APP_NAME}.service"
-  c_ok "systemd unit ${APP_NAME}.service فعال شد"
+  c_ok "systemd unit ${APP_NAME}.service enabled"
 }
 
 print_summary() {
   echo
   echo "============================================================"
-  c_ok "نصب تمام شد"
-  echo "پنل:      http://${PUBLIC_HOST}:${WEB_PORT}"
+  c_ok "Install complete"
+  echo "Panel:    http://${PUBLIC_HOST}:${WEB_PORT}"
   echo "API:      http://${PUBLIC_HOST}:${API_PORT}/api/health"
-  echo "ایمیل:    ${ADMIN_EMAIL}"
-  echo "رمز:      ${ADMIN_PASSWORD}"
+  echo "Email:    ${ADMIN_EMAIL}"
+  echo "Password: ${ADMIN_PASSWORD}"
   echo
-  echo "مدیریت:"
+  echo "Manage:"
   echo "  cd ${APP_DIR}"
   echo "  docker compose ps"
   echo "  docker compose logs -f"
   echo "  docker compose restart"
   echo
-  echo "مهم:"
-  echo "  1) TG_API_ID / TG_API_HASH را از my.telegram.org درست وارد کرده باشی"
-  echo "  2) Cloudflare Worker را دیپلوی کن و CF_WORKER_HOSTS را در .env بگذار"
+  echo "Important:"
+  echo "  1) Make sure TG_API_ID / TG_API_HASH from my.telegram.org are correct"
+  echo "  2) Deploy Cloudflare Worker and set CF_WORKER_HOSTS in .env"
   echo "     cd ${APP_DIR}/workers/cf-tg-tunnel && npx wrangler deploy"
-  echo "  3) بعد از تغییر .env: docker compose up -d --build"
+  echo "  3) After changing .env: docker compose up -d --build"
   echo "============================================================"
 }
 
