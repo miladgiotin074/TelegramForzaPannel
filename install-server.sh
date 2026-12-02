@@ -138,14 +138,44 @@ prepare_app_dir() {
   c_ok "Code path: $(pwd)"
 }
 
+load_env_file() {
+  local file="${1:-.env}"
+  [[ -f "${file}" ]] || return 1
+  # shellcheck disable=SC1090
+  set -a
+  # shellcheck disable=SC1091
+  source "${file}"
+  set +a
+  PUBLIC_HOST="${PUBLIC_HOST:-}"
+  if [[ -z "${PUBLIC_HOST}" && -n "${WEB_URL:-}" ]]; then
+    PUBLIC_HOST="$(echo "${WEB_URL}" | sed -E 's#^https?://##' | cut -d: -f1 | cut -d/ -f1)"
+  fi
+  WEB_PORT="${WEB_PORT:-3000}"
+  API_PORT="${API_PORT:-4000}"
+  ADMIN_EMAIL="${ADMIN_EMAIL:-admin@forza.local}"
+  ADMIN_PASSWORD="${ADMIN_PASSWORD:-ChangeMe123!}"
+}
+
 write_env() {
   if [[ -f .env ]]; then
-    c_warn ".env already exists — creating a backup"
+    local keep="Y"
+    c_warn ".env already exists"
+    prompt keep "Keep existing .env (recommended; avoids Postgres password mismatch) [Y/n]" "Y"
+    if [[ "${keep}" =~ ^[Yy]$ ]]; then
+      load_env_file .env
+      c_ok "Keeping existing .env"
+      return 0
+    fi
+    c_warn "Backing up .env and writing a new one"
     cp .env ".env.bak.$(date +%s)"
   fi
 
   local server_ip
   server_ip="$(curl -4 -fsS ifconfig.me 2>/dev/null || hostname -I | awk '{print $1}')"
+
+  # Reuse prior DB password if volume may already be initialized
+  local old_pg_pass=""
+  old_pg_pass="$(grep -Eh '^POSTGRES_PASSWORD=' .env.bak.* 2>/dev/null | tail -1 | cut -d= -f2- || true)"
 
   echo
   c_info "Enter initial settings (Enter = default)"
@@ -171,7 +201,12 @@ write_env() {
 
   JWT_SECRET="$(rand_hex 32)"
   SESSION_ENCRYPTION_KEY="$(rand_hex 32)"
-  POSTGRES_PASSWORD="$(rand_hex 12)"
+  if [[ -n "${old_pg_pass}" ]]; then
+    POSTGRES_PASSWORD="${old_pg_pass}"
+    c_info "Reusing previous POSTGRES_PASSWORD so existing DB volume still works"
+  else
+    POSTGRES_PASSWORD="$(rand_hex 12)"
+  fi
 
   cat > .env <<EOF
 NODE_ENV=production
@@ -274,16 +309,26 @@ start_stack() {
 }
 
 wait_healthy() {
-  c_info "Waiting for API health..."
+  c_info "Waiting for API health on :${API_PORT} (up to ~3 min)..."
   local i
   for i in $(seq 1 60); do
     if curl -fsS "http://127.0.0.1:${API_PORT}/api/health" >/dev/null 2>&1; then
       c_ok "API is healthy"
       return 0
     fi
+    if (( i % 10 == 0 )); then
+      c_info "Still waiting... (${i}/60) — last api logs:"
+      ${COMPOSE} logs api --tail 20 2>/dev/null || true
+    fi
     sleep 3
   done
-  c_warn "API is not ready yet — check logs: docker compose logs -f api"
+  c_warn "API is not ready yet. Recent logs:"
+  ${COMPOSE} ps || true
+  ${COMPOSE} logs api --tail 80 || true
+  c_warn "If you see Postgres auth errors, reset DB volume then restart:"
+  echo "  docker compose down"
+  echo "  docker volume rm telegram-forza-panel_pgdata"
+  echo "  docker compose up -d"
 }
 
 install_systemd_helper() {
