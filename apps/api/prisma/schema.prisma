@@ -1,0 +1,158 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Admin {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  role         String   @default("admin")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model CfWorker {
+  id        String    @id @default(cuid())
+  host      String    @unique
+  label     String?
+  token     String?
+  weight    Int       @default(1)
+  enabled   Boolean   @default(true)
+  lastOkAt  DateTime?
+  lastError String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  sessions  Session[]
+}
+
+model Session {
+  id              String    @id @default(cuid())
+  label           String?
+  phone           String?
+  username        String?
+  tgUserId        String?
+  sessionEnc      String
+  status             String    @default("pending")
+  role               String    @default("both") // invite | scrape | both
+  dailyInviteCap     Int       @default(20)
+  hourlyInviteCap    Int       @default(5)
+  invitesToday       Int       @default(0)
+  invitesDayKey      String?
+  invitesThisHour    Int       @default(0)
+  invitesHourKey     String?
+  consecutiveErrors  Int       @default(0)
+  floodUntil         DateTime?
+  cooldownUntil      DateTime?
+  lastActionAt       DateTime?
+  lastHealthAt       DateTime?
+  lastError          String?
+  workerId           String?
+  worker             CfWorker? @relation(fields: [workerId], references: [id])
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  jobItems           JobItem[]
+}
+
+model SourceGroup {
+  id         String       @id @default(cuid())
+  username   String?
+  title      String?
+  tgId       String?
+  accessHash String?
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+  targets    TargetUser[]
+}
+
+model TargetUser {
+  id            String       @id @default(cuid())
+  tgUserId      String       @unique
+  username      String?
+  firstName     String?
+  lastName      String?
+  isBot         Boolean      @default(false)
+  isPremium     Boolean      @default(false)
+  tag           String?
+  status        String       @default("new")
+  sourceGroupId String?
+  sourceGroup   SourceGroup? @relation(fields: [sourceGroupId], references: [id])
+  meta          Json?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  jobItems      JobItem[]
+
+  @@index([tag])
+  @@index([username])
+  @@index([status])
+}
+
+model Campaign {
+  id                String   @id @default(cuid())
+  name              String
+  destination       String
+  destTitle         String?
+  settings          Json
+  status            String   @default("draft")
+  sessionIds        Json     // string[]
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  jobs              Job[]
+}
+
+model Job {
+  id          String    @id @default(cuid())
+  type        String
+  status      String    @default("queued")
+  campaignId  String?
+  campaign    Campaign? @relation(fields: [campaignId], references: [id])
+  payload     Json
+  progress    Json?
+  error       String?
+  startedAt   DateTime?
+  finishedAt  DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  items       JobItem[]
+
+  @@index([type, status])
+}
+
+model JobItem {
+  id           String      @id @default(cuid())
+  jobId        String
+  job          Job         @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  sessionId    String?
+  session      Session?    @relation(fields: [sessionId], references: [id])
+  targetUserId String?
+  targetUser   TargetUser? @relation(fields: [targetUserId], references: [id])
+  status       String      @default("pending")
+  attempts     Int         @default(0)
+  error        String?
+  result       Json?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  @@index([jobId, status])
+}
+
+model Setting {
+  id        String   @id @default("global")
+  data      Json
+  updatedAt DateTime @updatedAt
+}
+
+model ActivityLog {
+  id        String   @id @default(cuid())
+  level     String   @default("info")
+  scope     String
+  message   String
+  meta      Json?
+  createdAt DateTime @default(now())
+
+  @@index([scope, createdAt])
+}

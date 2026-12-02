@@ -1,0 +1,28 @@
+{
+  "name": "telegram-forza-panel",
+  "private": true,
+  "version": "1.0.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "workers/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @forza/api & npm run dev -w @forza/web & npm run dev -w @forza/session-worker & npm run dev -w @forza/socks-bridge",
+    "dev:api": "npm run dev -w @forza/api",
+    "dev:web": "npm run dev -w @forza/web",
+    "dev:worker": "npm run dev -w @forza/session-worker",
+    "dev:bridge": "npm run dev -w @forza/socks-bridge",
+    "build": "npm run build -w @forza/shared && npm run build -w @forza/api && npm run build -w @forza/session-worker && npm run build -w @forza/socks-bridge && npm run build -w @forza/web",
+    "db:generate": "npm run db:generate -w @forza/api",
+    "db:migrate": "npm run db:migrate -w @forza/api",
+    "db:seed": "npm run db:seed -w @forza/api",
+    "lint": "echo \"ok\""
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "redis-memory-server": "^0.17.2"
+  }
+}

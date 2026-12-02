@@ -1,0 +1,7 @@
+name = "forza-tg-tunnel"
+main = "src/worker.js"
+compatibility_date = "2024-11-01"
+
+[vars]
+# Optional shared token; leave empty to disable auth
+# REQUIRE_TOKEN = ""
