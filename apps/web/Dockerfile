@@ -1,16 +1,13 @@
-FROM node:20-alpine AS deps
-WORKDIR /app
-COPY package.json ./
-COPY apps/web/package.json apps/web/
-RUN npm install --workspace=@forza/web --include-workspace-root=false
-
 FROM node:20-alpine AS build
 WORKDIR /app
+
 ARG NEXT_PUBLIC_API_URL=http://localhost:4000
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
-COPY --from=deps /app/node_modules ./node_modules
-COPY package.json ./
+
+COPY package.json package-lock.json* ./
 COPY apps/web apps/web
+
+RUN npm install --workspace=@forza/web --include-workspace-root=false
 RUN npm run build -w @forza/web
 
 FROM node:20-alpine
