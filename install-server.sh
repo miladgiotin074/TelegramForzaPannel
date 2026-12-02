@@ -8,9 +8,10 @@ set -euo pipefail
 
 APP_NAME="telegram-forza-panel"
 APP_DIR="${APP_DIR:-/opt/${APP_NAME}}"
-REPO_URL="${REPO_URL:-}"
+REPO_URL="${REPO_URL:-https://github.com/miladgiotin074/TelegramForzaPannel.git}"
 BRANCH="${BRANCH:-main}"
 COMPOSE="docker compose"
+FORZA_INSTALLER_REEXEC="${FORZA_INSTALLER_REEXEC:-0}"
 
 c_info()  { echo -e "\033[1;36m[INFO]\033[0m $*"; }
 c_ok()    { echo -e "\033[1;32m[OK]\033[0m $*"; }
@@ -73,22 +74,38 @@ rand_hex() {
   openssl rand -hex "${bytes}"
 }
 
-# usage: prompt VAR "Label" "default" [optional]
-# If 4th arg is "optional", Enter with empty input is allowed (even without default).
+# usage: prompt VAR "Label" "default"
+# Always allows empty Enter when a default is provided (including default "-").
 prompt() {
-  local var="$1" label="$2" def="${3:-}" optional="${4:-}"
+  local var="$1" label="$2" def="${3-}"
   local val=""
-  if [[ -n "${def}" ]]; then
-    read -r -p "${label} [${def}]: " val || true
-    val="${val:-$def}"
-  elif [[ "${optional}" == "optional" ]]; then
-    read -r -p "${label} (Enter=empty): " val || true
+  if [[ "${#}" -ge 3 ]]; then
+    # default provided (may be empty string)
+    if [[ -n "${def}" ]]; then
+      read -r -p "${label} [${def}]: " val || true
+      val="${val:-$def}"
+    else
+      read -r -p "${label} (Enter=skip): " val || true
+    fi
   else
     while [[ -z "${val}" ]]; do
       read -r -p "${label}: " val || true
     done
   fi
   printf -v "${var}" '%s' "${val}"
+}
+
+maybe_reexec_latest() {
+  local latest="${APP_DIR}/install-server.sh"
+  if [[ "${FORZA_INSTALLER_REEXEC}" == "1" ]]; then
+    return 0
+  fi
+  if [[ -f "${latest}" ]]; then
+    if ! cmp -s "${BASH_SOURCE[0]}" "${latest}" 2>/dev/null; then
+      c_info "Newer installer found — re-running updated script"
+      FORZA_INSTALLER_REEXEC=1 exec bash "${latest}" "$@"
+    fi
+  fi
 }
 
 prepare_app_dir() {
@@ -137,10 +154,14 @@ write_env() {
   prompt API_PORT "API port" "4000"
   prompt ADMIN_EMAIL "Admin email" "admin@forza.local"
   prompt ADMIN_PASSWORD "Admin password" "ChangeMe123!"
-  prompt TG_API_ID "Telegram API ID (from my.telegram.org)" ""
-  prompt TG_API_HASH "Telegram API HASH" ""
-  prompt CF_WORKER_HOSTS "Cloudflare Worker hostname(s), comma-separated" "forza-tg-tunnel.example.workers.dev"
-  prompt CF_WORKER_TOKEN "CF Worker token (optional)" "" optional
+  prompt TG_API_ID "Telegram API ID (from my.telegram.org)"
+  prompt TG_API_HASH "Telegram API HASH"
+  prompt CF_WORKER_HOSTS "Cloudflare Worker hostname(s), comma-separated" "proxy.miladgiotin074.workers.dev"
+  # Use "-" default so Enter always advances (even on older installer logic)
+  prompt CF_WORKER_TOKEN "CF Worker token (optional, Enter to skip)" "-"
+  if [[ "${CF_WORKER_TOKEN}" == "-" ]]; then
+    CF_WORKER_TOKEN=""
+  fi
 
   PUBLIC_BASE="http://${PUBLIC_HOST}"
   if [[ "${WEB_PORT}" != "80" ]]; then
@@ -326,6 +347,7 @@ main() {
   install_prereqs
   install_docker
   prepare_app_dir
+  maybe_reexec_latest "$@"
   write_env
   patch_compose_for_secrets
   open_firewall
