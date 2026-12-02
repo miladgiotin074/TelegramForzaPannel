@@ -250,9 +250,7 @@ services:
     ports:
       - "${WEB_PORT:-3000}:3000"
 
-  socks-bridge:
-    ports:
-      - "127.0.0.1:1080:1080"
+  # socks-bridge stays internal-only (no host:1080) to avoid port clashes
 EOF
   c_ok "docker-compose.override.yml written"
 }
