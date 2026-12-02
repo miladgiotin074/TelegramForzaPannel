@@ -16,8 +16,12 @@ const app = Fastify({ logger: true });
 const port = Number(process.env.API_PORT || 4000);
 
 await app.register(cors, {
+  // Reflect request Origin (works with credentials; avoids * + credentials conflict)
   origin: true,
   credentials: true,
+  methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With"],
+  exposedHeaders: ["Content-Disposition"],
 });
 
 await app.register(jwt, {

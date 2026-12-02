@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { AuthGate } from "@/components/AuthGate";
 import { Alert, Badge, EmptyState, LoadingBlock, PageHeader, StatCard } from "@/components/ui";
-import { api, getToken } from "@/lib/api";
+import { api, getApiBase, getToken } from "@/lib/api";
 import { formatNumber } from "@/lib/format";
 
 type Target = {
@@ -25,8 +25,6 @@ type Stats = {
   byTag: Array<{ tag: string; count: number }>;
   byStatus?: Record<string, number>;
 };
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
 export default function TargetsPage() {
   const [items, setItems] = useState<Target[]>([]);
@@ -76,7 +74,7 @@ export default function TargetsPage() {
       if (status) qs.set("status", status);
       if (onlyWithUsername) qs.set("onlyWithUsername", "true");
       const token = getToken();
-      const res = await fetch(`${API_URL}/api/targets/export?${qs}`, {
+      const res = await fetch(`${getApiBase()}/api/targets/export?${qs}`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);

@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AuthGate } from "@/components/AuthGate";
 import { Alert, Badge, EmptyState, LoadingBlock, PageHeader, ProgressBar, StatCard } from "@/components/ui";
-import { api, getToken } from "@/lib/api";
+import { api, getApiBase, getToken } from "@/lib/api";
 import { faStatus, formatDate, formatNumber } from "@/lib/format";
 
 type Detail = {
@@ -50,8 +50,6 @@ type Detail = {
   };
 };
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
-
 export default function JobDetailPage() {
   const params = useParams<{ id: string }>();
   const id = params.id;
@@ -79,7 +77,7 @@ export default function JobDetailPage() {
 
   async function exportCsv() {
     const token = getToken();
-    const res = await fetch(`${API_URL}/api/jobs/${id}/export`, {
+    const res = await fetch(`${getApiBase()}/api/jobs/${id}/export`, {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     });
     const text = await res.text();

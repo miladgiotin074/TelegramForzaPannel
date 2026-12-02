@@ -1,4 +1,12 @@
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
+/**
+ * Browser calls same-origin `/api/...` (Next.js rewrites proxy to the API).
+ * Optional absolute NEXT_PUBLIC_API_URL remains for special cases.
+ */
+export function getApiBase(): string {
+  const raw = process.env.NEXT_PUBLIC_API_URL;
+  if (raw === undefined || raw === null) return "";
+  return String(raw).replace(/\/$/, "");
+}
 
 export function getToken(): string | null {
   if (typeof window === "undefined") return null;
@@ -21,7 +29,7 @@ export async function api<T = unknown>(
   if (options.json !== undefined) {
     headers.set("Content-Type", "application/json");
   }
-  const res = await fetch(`${API_URL}${path}`, {
+  const res = await fetch(`${getApiBase()}${path}`, {
     ...options,
     headers,
     body: options.json !== undefined ? JSON.stringify(options.json) : options.body,

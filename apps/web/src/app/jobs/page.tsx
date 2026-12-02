@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { AuthGate } from "@/components/AuthGate";
 import { Alert, Badge, EmptyState, LoadingBlock, PageHeader, ProgressBar } from "@/components/ui";
-import { api, getToken } from "@/lib/api";
+import { api, getApiBase, getToken } from "@/lib/api";
 import { faStatus, formatDate, formatNumber, shortId } from "@/lib/format";
 
 type JobRow = {
@@ -24,8 +24,6 @@ type JobRow = {
     successRatePct: number;
   };
 };
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
 export default function JobsPage() {
   const [jobs, setJobs] = useState<JobRow[]>([]);
@@ -72,7 +70,7 @@ export default function JobsPage() {
   async function exportCsv(id: string) {
     try {
       const token = getToken();
-      const res = await fetch(`${API_URL}/api/jobs/${id}/export`, {
+      const res = await fetch(`${getApiBase()}/api/jobs/${id}/export`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);

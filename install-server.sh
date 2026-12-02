@@ -214,7 +214,9 @@ TZ=UTC
 
 WEB_URL=${PUBLIC_BASE}
 API_URL=${API_PUBLIC}
-NEXT_PUBLIC_API_URL=${API_PUBLIC}
+# Empty => browser same-origin /api via Next rewrite (avoids CORS)
+NEXT_PUBLIC_API_URL=
+API_INTERNAL_URL=http://api:4000
 
 JWT_SECRET=${JWT_SECRET}
 ADMIN_EMAIL=${ADMIN_EMAIL}
@@ -279,9 +281,10 @@ services:
   web:
     build:
       args:
-        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
+        NEXT_PUBLIC_API_URL: ""
+        API_INTERNAL_URL: http://api:4000
     environment:
-      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
+      API_INTERNAL_URL: http://api:4000
     ports:
       - "${WEB_PORT:-3000}:3000"
 
