@@ -74,12 +74,16 @@ rand_hex() {
   openssl rand -hex "${bytes}"
 }
 
+# usage: prompt VAR "Label" "default" [optional]
+# If 4th arg is "optional", Enter with empty input is allowed (even without default).
 prompt() {
-  local var="$1" label="$2" def="${3:-}"
+  local var="$1" label="$2" def="${3:-}" optional="${4:-}"
   local val=""
   if [[ -n "${def}" ]]; then
     read -r -p "${label} [${def}]: " val || true
     val="${val:-$def}"
+  elif [[ "${optional}" == "optional" ]]; then
+    read -r -p "${label} (Enter=خالی): " val || true
   else
     while [[ -z "${val}" ]]; do
       read -r -p "${label}: " val || true
@@ -138,7 +142,7 @@ write_env() {
   prompt TG_API_ID "Telegram API ID (از my.telegram.org)" ""
   prompt TG_API_HASH "Telegram API HASH" ""
   prompt CF_WORKER_HOSTS "Cloudflare Worker hostname(ها) با کاما" "forza-tg-tunnel.example.workers.dev"
-  prompt CF_WORKER_TOKEN "CF Worker token (اختیاری، خالی بگذار اگر نداری)" ""
+  prompt CF_WORKER_TOKEN "CF Worker token (اختیاری، خالی بگذار اگر نداری)" "" optional
 
   PUBLIC_BASE="http://${PUBLIC_HOST}"
   if [[ "${WEB_PORT}" != "80" ]]; then
