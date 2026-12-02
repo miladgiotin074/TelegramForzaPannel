@@ -226,12 +226,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-forza}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-forza}
       POSTGRES_DB: ${POSTGRES_DB:-forza}
-    ports:
-      - "127.0.0.1:5432:5432"
-
-  redis:
-    ports:
-      - "127.0.0.1:6379:6379"
+    # Keep Postgres/Redis internal-only so host:5432/6379 conflicts never break install
 
   api:
     environment:

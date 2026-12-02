@@ -6,8 +6,7 @@ services:
       POSTGRES_USER: forza
       POSTGRES_PASSWORD: forza
       POSTGRES_DB: forza
-    ports:
-      - "5432:5432"
+    # No host ports — avoid clashing with host Postgres; apps reach it as hostname "postgres"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -19,8 +18,7 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
-    ports:
-      - "6379:6379"
+    # No host ports — apps reach it as hostname "redis"
     volumes:
       - redisdata:/data
     healthcheck:
